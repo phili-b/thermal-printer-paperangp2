@@ -5,12 +5,12 @@ from __future__ import annotations
 import abc
 import asyncio
 import ctypes
-from ctypes import wintypes
-from dataclasses import asdict, dataclass
-from enum import IntEnum
 import struct
 import sys
 import zlib
+from ctypes import wintypes
+from dataclasses import asdict, dataclass
+from enum import IntEnum
 
 from bleak import BleakClient, BleakScanner
 
@@ -70,9 +70,7 @@ class PrinterInfo:
 def make_packet(op: int, data: bytes, crc_key: int, idx: int = 0) -> bytes:
     crc = zlib.crc32(data, crc_key) & 0xFFFFFFFF
     return (
-        struct.pack("<BBBH", 0x02, op, idx & 0xFF, len(data))
-        + data
-        + struct.pack("<IB", crc, 0x03)
+        struct.pack("<BBBH", 0x02, op, idx & 0xFF, len(data)) + data + struct.pack("<IB", crc, 0x03)
     )
 
 
@@ -145,26 +143,34 @@ def find_paperang_usb_path() -> str | None:
         return None
     setupapi = ctypes.WinDLL("setupapi.dll", use_last_error=True)
     setupapi.SetupDiGetClassDevsW.argtypes = [
-        ctypes.POINTER(_GUID), wintypes.LPCWSTR, wintypes.HWND, wintypes.DWORD
+        ctypes.POINTER(_GUID),
+        wintypes.LPCWSTR,
+        wintypes.HWND,
+        wintypes.DWORD,
     ]
     setupapi.SetupDiGetClassDevsW.restype = wintypes.HANDLE
     setupapi.SetupDiEnumDeviceInterfaces.argtypes = [
-        wintypes.HANDLE, ctypes.c_void_p, ctypes.POINTER(_GUID), wintypes.DWORD,
+        wintypes.HANDLE,
+        ctypes.c_void_p,
+        ctypes.POINTER(_GUID),
+        wintypes.DWORD,
         ctypes.POINTER(_SP_DEVICE_INTERFACE_DATA),
     ]
     setupapi.SetupDiEnumDeviceInterfaces.restype = wintypes.BOOL
     setupapi.SetupDiGetDeviceInterfaceDetailW.argtypes = [
-        wintypes.HANDLE, ctypes.POINTER(_SP_DEVICE_INTERFACE_DATA), ctypes.c_void_p,
-        wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p,
+        wintypes.HANDLE,
+        ctypes.POINTER(_SP_DEVICE_INTERFACE_DATA),
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+        ctypes.c_void_p,
     ]
     setupapi.SetupDiGetDeviceInterfaceDetailW.restype = wintypes.BOOL
     setupapi.SetupDiDestroyDeviceInfoList.argtypes = [wintypes.HANDLE]
     setupapi.SetupDiDestroyDeviceInfoList.restype = wintypes.BOOL
 
     invalid = ctypes.c_void_p(-1).value
-    h = setupapi.SetupDiGetClassDevsW(
-        ctypes.byref(_GUID_DEVINTERFACE_USBPRINT), None, None, 0x12
-    )
+    h = setupapi.SetupDiGetClassDevsW(ctypes.byref(_GUID_DEVINTERFACE_USBPRINT), None, None, 0x12)
     if h == invalid:
         return None
     try:
@@ -204,18 +210,29 @@ class UsbTransport(Transport):
         self._handle: int | None = None
         self._k32 = ctypes.WinDLL("kernel32.dll", use_last_error=True)
         self._k32.CreateFileW.argtypes = [
-            wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
-            wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+            wintypes.LPCWSTR,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            wintypes.HANDLE,
         ]
         self._k32.CreateFileW.restype = wintypes.HANDLE
         self._k32.WriteFile.argtypes = [
-            wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD,
-            ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p,
+            wintypes.HANDLE,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            ctypes.POINTER(wintypes.DWORD),
+            ctypes.c_void_p,
         ]
         self._k32.WriteFile.restype = wintypes.BOOL
         self._k32.ReadFile.argtypes = [
-            wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD,
-            ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p,
+            wintypes.HANDLE,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            ctypes.POINTER(wintypes.DWORD),
+            ctypes.c_void_p,
         ]
         self._k32.ReadFile.restype = wintypes.BOOL
         self._k32.CloseHandle.argtypes = [wintypes.HANDLE]
@@ -430,7 +447,10 @@ class PaperangP2:
 
     async def feed(self, lines: int = 120) -> None:
         pkt = make_packet(
-            Op.FEED_LINE, struct.pack("<H", max(1, int(lines))), self._active_key, idx=self._next_idx()
+            Op.FEED_LINE,
+            struct.pack("<H", max(1, int(lines))),
+            self._active_key,
+            idx=self._next_idx(),
         )
         await self.transport.request(pkt, expect_op=Op.FEED_LINE, timeout=2.5)
 

@@ -1,9 +1,10 @@
 # Paperang P2 Studio
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)
+![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)
 ![GUI](https://img.shields.io/badge/GUI-PySide6-41CD52?logo=qt&logoColor=white)
 ![Transport](https://img.shields.io/badge/Transport-USB%20%2B%20BLE-2563EB)
-![Printer](https://img.shields.io/badge/Printer-Paperang%20P2%20(300%20DPI)-111827)
 
 A pure-Python desktop studio and CLI for the **Paperang P2** (300 DPI, 576 px wide) pocket thermal printer, supporting both **native USB** (Windows `USBPRINT`, no Zadig or custom drivers required) and **Bluetooth Low Energy (BLE)**, paired with physics-aware thermal halftoning algorithms and a live thermal-paper simulator.
 
@@ -24,36 +25,48 @@ A pure-Python desktop studio and CLI for the **Paperang P2** (300 DPI, 576 px wi
 
 ## Quick Start
 
-Uses [PEP 723](https://peps.python.org/pep-0723/) inline script metadata — install [`uv`](https://docs.astral.sh/uv/) and run directly with zero manual virtualenv setup:
+Managed with [`uv`](https://docs.astral.sh/uv/) and linted/formatted with [`ruff`](https://docs.astral.sh/ruff/):
+
+```powershell
+# Install dependencies (creates .venv from uv.lock)
+uv sync
+```
 
 ### Desktop GUI (`PySide6`)
 
 ```powershell
 # Launch Paperang P2 Studio
-uv run run_studio.py
+uv run paperang-studio
 
 # Launch with a preloaded image
-uv run run_studio.py path\to\photo.jpg
+uv run paperang-studio path\to\photo.jpg
 ```
 
 ### Standalone CLI
 
 ```powershell
 # Query printer status (auto-selects USB, falls back to BLE)
-uv run paperang_p2.py info
-uv run paperang_p2.py --transport ble info
+uv run paperang-cli info
+uv run paperang-cli --transport ble info
 
 # Print a photo with Atkinson dithering and midtone gamma lift
-uv run paperang_p2.py image photo.jpg --dither atkinson --gamma 1.22 --density 95
+uv run paperang-cli image photo.jpg --dither atkinson --gamma 1.22 --density 95
 
 # Save a 1-bit dithered preview without printing
-uv run paperang_p2.py image photo.jpg --preview preview.png --dry-run
+uv run paperang-cli image photo.jpg --preview preview.png --dry-run
 
 # Print a formatted text card
-uv run paperang_p2.py text "Hello from Paperang P2!" --font-size 36 --center --border
+uv run paperang-cli text "Hello from Paperang P2!" --font-size 36 --center --border
 
 # Feed blank paper
-uv run paperang_p2.py feed --lines 120
+uv run paperang-cli feed --lines 120
+```
+
+### Development (Lint & Format)
+
+```powershell
+uv run ruff check .
+uv run ruff format --check .
 ```
 
 ---
@@ -241,11 +254,13 @@ Implemented in [`printer.py`](printer.py) and [`paperang_p2.py`](paperang_p2.py)
 
 ```text
 thermal-printer-paperangp2/
-├── run_studio.py       # PEP 723 launcher for the PySide6 desktop app
+├── pyproject.toml      # uv project metadata, scripts, and ruff configuration
+├── uv.lock             # Reproducible dependency lockfile
+├── run_studio.py       # Entry point for `uv run paperang-studio`
 ├── gui.py              # PySide6 dark-mode Studio frontend
 ├── algorithms.py       # Preprocessing, 8 halftoning algorithms & thermal PSF simulator
 ├── printer.py          # Unified USB (Windows USBPRINT) + BLE (bleak) protocol driver
-├── paperang_p2.py      # Standalone single-file CLI
+├── paperang_p2.py      # Standalone CLI (`uv run paperang-cli`)
 ├── screenshots/        # GUI & algorithm comparison screenshots
 └── README.md
 ```

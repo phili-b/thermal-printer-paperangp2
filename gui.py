@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import replace
-from pathlib import Path
 import sys
 import traceback
+from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageQt
@@ -302,10 +302,7 @@ class PreviewCanvas(QWidget):
         margin = 20
         avail_w = max(1, self.width() - 2 * margin)
         avail_h = max(1, self.height() - 2 * margin)
-        if self._zoom <= 0:
-            scale = min(avail_w / pm.width(), avail_h / pm.height())
-        else:
-            scale = self._zoom
+        scale = min(avail_w / pm.width(), avail_h / pm.height()) if self._zoom <= 0 else self._zoom
         tw = max(1, int(pm.width() * scale))
         th = max(1, int(pm.height() * scale))
         x = (self.width() - tw) // 2
@@ -397,7 +394,9 @@ class PreviewCanvas(QWidget):
 class FloatSlider(QWidget):
     value_changed = Signal(float)
 
-    def __init__(self, min_v: float, max_v: float, step: float, initial: float, suffix: str = "") -> None:
+    def __init__(
+        self, min_v: float, max_v: float, step: float, initial: float, suffix: str = ""
+    ) -> None:
         super().__init__()
         self._min = min_v
         self._step = step
@@ -421,7 +420,9 @@ class FloatSlider(QWidget):
 
     def _on_change(self, raw: int) -> None:
         v = self._min + raw * self._step
-        self._label.setText(f"{v:.2f}{self._suffix}" if self._step < 1 else f"{int(round(v))}{self._suffix}")
+        self._label.setText(
+            f"{v:.2f}{self._suffix}" if self._step < 1 else f"{int(round(v))}{self._suffix}"
+        )
         self.value_changed.emit(v)
 
     def value(self) -> float:
@@ -432,7 +433,9 @@ class FloatSlider(QWidget):
         self._slider.blockSignals(True)
         self._slider.setValue(raw)
         self._slider.blockSignals(False)
-        self._label.setText(f"{v:.2f}{self._suffix}" if self._step < 1 else f"{int(round(v))}{self._suffix}")
+        self._label.setText(
+            f"{v:.2f}{self._suffix}" if self._step < 1 else f"{int(round(v))}{self._suffix}"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -472,7 +475,9 @@ class PaperangStudioWindow(QMainWindow):
 
         # --- Top Printer Bar ---
         top = QFrame()
-        top.setStyleSheet("QFrame { background: #1a1e26; border: 1px solid #2b303c; border-radius: 8px; }")
+        top.setStyleSheet(
+            "QFrame { background: #1a1e26; border: 1px solid #2b303c; border-radius: 8px; }"
+        )
         top_l = QHBoxLayout(top)
         top_l.setContentsMargins(10, 7, 10, 7)
 
@@ -698,7 +703,9 @@ class PaperangStudioWindow(QMainWindow):
 
         self._txt_body = QPlainTextEdit()
         self._txt_body.setPlaceholderText("Type your note, checklist, or label here...")
-        self._txt_body.setPlainText("Paperang P2 Studio\n300 DPI Thermal Printer\nUSB + Bluetooth LE Ready!")
+        self._txt_body.setPlainText(
+            "Paperang P2 Studio\n300 DPI Thermal Printer\nUSB + Bluetooth LE Ready!"
+        )
         self._txt_body.textChanged.connect(self._render_text_preview)
         v.addWidget(self._txt_body, 1)
 
@@ -793,8 +800,12 @@ class PaperangStudioWindow(QMainWindow):
         elif idx == 2:
             _, prev = build_calibration_bands()
             self._current_bw = prev
-            sim = simulate_thermal_print(prev, dot_gain=self._s_dotgain.value(), density=int(self._density_slider.value()))
-            self._canvas.set_images(numpy_to_qpixmap(prev), numpy_to_qpixmap(prev), numpy_to_qpixmap(sim))
+            sim = simulate_thermal_print(
+                prev, dot_gain=self._s_dotgain.value(), density=int(self._density_slider.value())
+            )
+            self._canvas.set_images(
+                numpy_to_qpixmap(prev), numpy_to_qpixmap(prev), numpy_to_qpixmap(sim)
+            )
             self._update_metrics(prev.shape[0])
 
     def _schedule_render(self) -> None:
@@ -817,7 +828,9 @@ class PaperangStudioWindow(QMainWindow):
         self._render_worker = worker
         worker.start()
 
-    def _on_render_done(self, orig_u8: np.ndarray, bw: np.ndarray, sim: np.ndarray, req_id: int) -> None:
+    def _on_render_done(
+        self, orig_u8: np.ndarray, bw: np.ndarray, sim: np.ndarray, req_id: int
+    ) -> None:
         if req_id != self._render_req_id:
             return
         self._current_bw = bw
@@ -849,7 +862,8 @@ class PaperangStudioWindow(QMainWindow):
         mm_h = height_px / 300.0 * 25.4
         kb = (height_px * (WIDTH_PX // 8)) / 1024.0
         self._metrics_lbl.setText(
-            f"{WIDTH_PX} × {height_px} px  •  {mm_w:.1f} × {mm_h:.1f} mm @ 300 DPI  •  {kb:.1f} KB raster"
+            f"{WIDTH_PX} × {height_px} px  •  "
+            f"{mm_w:.1f} × {mm_h:.1f} mm @ 300 DPI  •  {kb:.1f} KB raster"
         )
 
     # --- File / Clipboard ---
@@ -887,7 +901,9 @@ class PaperangStudioWindow(QMainWindow):
     def _on_export_png(self) -> None:
         if self._current_bw is None:
             return
-        fname, _ = QFileDialog.getSaveFileName(self, "Save 1-Bit PNG", "thermal_halftone.png", "PNG (*.png)")
+        fname, _ = QFileDialog.getSaveFileName(
+            self, "Save 1-Bit PNG", "thermal_halftone.png", "PNG (*.png)"
+        )
         if fname:
             Image.fromarray(self._current_bw, mode="L").save(fname)
             self._status_bar.showMessage(f"Saved {fname}")
@@ -929,10 +945,13 @@ class PaperangStudioWindow(QMainWindow):
 
         def _done(info: PrinterInfo) -> None:
             self._status_pill.setText(
-                f"● {info.transport.upper()}  •  {info.model}  •  Bat {info.battery_pct}%  •  FW {info.firmware}"
+                f"● {info.transport.upper()}  •  {info.model}  •  "
+                f"Bat {info.battery_pct}%  •  FW {info.firmware}"
             )
             self._status_pill.setStyleSheet("color: #4ade80; font-weight: 600; padding: 0 8px;")
-            self._status_bar.showMessage(f"Connected via {info.transport.upper()} (SN {info.serial})")
+            self._status_bar.showMessage(
+                f"Connected via {info.transport.upper()} (SN {info.serial})"
+            )
 
         self._run_printer_task(_query, _done, f"Querying printer ({mode})...")
 

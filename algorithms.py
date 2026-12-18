@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import textwrap
 from dataclasses import dataclass
 from functools import lru_cache
-import textwrap
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
@@ -16,17 +16,19 @@ BYTES_PER_ROW = WIDTH_PX // 8
 
 @dataclass
 class ProcessParams:
-    algorithm: str = "dot_gain_ed"  # atkinson, floyd, jjn, stucki, bayer8, blue_noise, dot_gain_ed, threshold
-    brightness: float = 1.0         # 0.5 .. 1.5
-    contrast: float = 1.12          # 0.5 .. 2.0
-    gamma: float = 1.22             # 0.6 .. 2.2 (midtone lift)
-    sharpness: float = 1.35         # 0.0 .. 3.0 (unsharp mask)
-    clahe: float = 0.25             # 0.0 .. 1.0 (local contrast blend)
+    algorithm: str = (
+        "dot_gain_ed"  # atkinson, floyd, jjn, stucki, bayer8, blue_noise, dot_gain_ed, threshold
+    )
+    brightness: float = 1.0  # 0.5 .. 1.5
+    contrast: float = 1.12  # 0.5 .. 2.0
+    gamma: float = 1.22  # 0.6 .. 2.2 (midtone lift)
+    sharpness: float = 1.35  # 0.0 .. 3.0 (unsharp mask)
+    clahe: float = 0.25  # 0.0 .. 1.0 (local contrast blend)
     auto_levels: bool = True
-    hysteresis_comp: float = 0.22   # 0.0 .. 0.6 (causal vertical thermal memory pre-comp)
-    dot_gain: float = 0.22          # 0.0 .. 0.5 (used by dot_gain_ed + thermal simulator)
+    hysteresis_comp: float = 0.22  # 0.0 .. 0.6 (causal vertical thermal memory pre-comp)
+    dot_gain: float = 0.22  # 0.0 .. 0.5 (used by dot_gain_ed + thermal simulator)
     invert: bool = False
-    rotate: int = 0                 # 0, 90, 180, 270
+    rotate: int = 0  # 0, 90, 180, 270
     border: bool = False
 
 
@@ -284,8 +286,11 @@ def _dot_gain_error_diffusion(arr: np.ndarray, dot_gain: float = 0.22) -> np.nda
 _KERNELS: dict[str, tuple[list[tuple[int, int, float]], bool]] = {
     "atkinson": (
         [
-            (0, 1, 1 / 8), (0, 2, 1 / 8),
-            (1, -1, 1 / 8), (1, 0, 1 / 8), (1, 1, 1 / 8),
+            (0, 1, 1 / 8),
+            (0, 2, 1 / 8),
+            (1, -1, 1 / 8),
+            (1, 0, 1 / 8),
+            (1, 1, 1 / 8),
             (2, 0, 1 / 8),
         ],
         False,
@@ -296,17 +301,35 @@ _KERNELS: dict[str, tuple[list[tuple[int, int, float]], bool]] = {
     ),
     "jjn": (
         [
-            (0, 1, 7 / 48), (0, 2, 5 / 48),
-            (1, -2, 3 / 48), (1, -1, 5 / 48), (1, 0, 7 / 48), (1, 1, 5 / 48), (1, 2, 3 / 48),
-            (2, -2, 1 / 48), (2, -1, 3 / 48), (2, 0, 5 / 48), (2, 1, 3 / 48), (2, 2, 1 / 48),
+            (0, 1, 7 / 48),
+            (0, 2, 5 / 48),
+            (1, -2, 3 / 48),
+            (1, -1, 5 / 48),
+            (1, 0, 7 / 48),
+            (1, 1, 5 / 48),
+            (1, 2, 3 / 48),
+            (2, -2, 1 / 48),
+            (2, -1, 3 / 48),
+            (2, 0, 5 / 48),
+            (2, 1, 3 / 48),
+            (2, 2, 1 / 48),
         ],
         True,
     ),
     "stucki": (
         [
-            (0, 1, 8 / 42), (0, 2, 4 / 42),
-            (1, -2, 2 / 42), (1, -1, 4 / 42), (1, 0, 8 / 42), (1, 1, 4 / 42), (1, 2, 2 / 42),
-            (2, -2, 1 / 42), (2, -1, 2 / 42), (2, 0, 4 / 42), (2, 1, 2 / 42), (2, 2, 1 / 42),
+            (0, 1, 8 / 42),
+            (0, 2, 4 / 42),
+            (1, -2, 2 / 42),
+            (1, -1, 4 / 42),
+            (1, 0, 8 / 42),
+            (1, 1, 4 / 42),
+            (1, 2, 2 / 42),
+            (2, -2, 1 / 42),
+            (2, -1, 2 / 42),
+            (2, 0, 4 / 42),
+            (2, 1, 2 / 42),
+            (2, 2, 1 / 42),
         ],
         True,
     ),
@@ -323,11 +346,15 @@ def halftone(arr: np.ndarray, params: ProcessParams) -> np.ndarray:
         return _dot_gain_error_diffusion(arr, dot_gain=params.dot_gain)
     if algo == "bayer8":
         b = (_bayer_matrix(8) + 0.5) / 64.0
-        tiled = np.tile(b, (arr.shape[0] // 8 + 1, arr.shape[1] // 8 + 1))[: arr.shape[0], : arr.shape[1]]
+        tiled = np.tile(b, (arr.shape[0] // 8 + 1, arr.shape[1] // 8 + 1))[
+            : arr.shape[0], : arr.shape[1]
+        ]
         return np.where(arr >= tiled, 255, 0).astype(np.uint8)
     if algo == "blue_noise":
         bn = _blue_noise_tile(64)
-        tiled = np.tile(bn, (arr.shape[0] // 64 + 1, arr.shape[1] // 64 + 1))[: arr.shape[0], : arr.shape[1]]
+        tiled = np.tile(bn, (arr.shape[0] // 64 + 1, arr.shape[1] // 64 + 1))[
+            : arr.shape[0], : arr.shape[1]
+        ]
         return np.where(arr >= tiled, 255, 0).astype(np.uint8)
     if algo == "threshold":
         return np.where(arr >= 0.5, 255, 0).astype(np.uint8)
@@ -381,9 +408,17 @@ def bw_to_raster(bw: np.ndarray) -> bytes:
 
 def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     candidates = (
-        ["C:/Windows/Fonts/consolab.ttf", "C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/seguibd.ttf"]
+        [
+            "C:/Windows/Fonts/consolab.ttf",
+            "C:/Windows/Fonts/arialbd.ttf",
+            "C:/Windows/Fonts/seguibd.ttf",
+        ]
         if bold
-        else ["C:/Windows/Fonts/consola.ttf", "C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/segoeui.ttf"]
+        else [
+            "C:/Windows/Fonts/consola.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+            "C:/Windows/Fonts/segoeui.ttf",
+        ]
     )
     for path in candidates:
         try:
@@ -426,7 +461,13 @@ def render_text_bw(
     y = pad
     if header_h:
         draw.rectangle([6, 6, WIDTH_PX - 7, 6 + header_h], fill=0)
-        draw.text((WIDTH_PX // 2, 6 + header_h // 2), invert_header.strip(), fill=255, font=h_font, anchor="mm")
+        draw.text(
+            (WIDTH_PX // 2, 6 + header_h // 2),
+            invert_header.strip(),
+            fill=255,
+            font=h_font,
+            anchor="mm",
+        )
         y = 6 + header_h + 16
 
     for line in lines:

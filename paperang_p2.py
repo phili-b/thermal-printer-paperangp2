@@ -23,17 +23,17 @@ import abc
 import argparse
 import asyncio
 import ctypes
-from ctypes import wintypes
-from dataclasses import dataclass
-from enum import IntEnum
-from pathlib import Path
 import struct
 import sys
 import textwrap
 import zlib
+from ctypes import wintypes
+from dataclasses import dataclass
+from enum import IntEnum
+from pathlib import Path
 
-from bleak import BleakClient, BleakScanner
 import numpy as np
+from bleak import BleakClient, BleakScanner
 from PIL import Image, ImageDraw, ImageEnhance, ImageFont, ImageOps
 
 # ---------------------------------------------------------------------------
@@ -82,9 +82,7 @@ class Packet:
 def make_packet(op: int, data: bytes, crc_key: int, idx: int = 0) -> bytes:
     crc = zlib.crc32(data, crc_key) & 0xFFFFFFFF
     return (
-        struct.pack("<BBBH", 0x02, op, idx & 0xFF, len(data))
-        + data
-        + struct.pack("<IB", crc, 0x03)
+        struct.pack("<BBBH", 0x02, op, idx & 0xFF, len(data)) + data + struct.pack("<IB", crc, 0x03)
     )
 
 
@@ -127,7 +125,9 @@ class Transport(abc.ABC):
     async def write(self, data: bytes) -> None: ...
 
     @abc.abstractmethod
-    async def request(self, data: bytes, expect_op: int | None = None, timeout: float = 2.0) -> Packet | None: ...
+    async def request(
+        self, data: bytes, expect_op: int | None = None, timeout: float = 2.0
+    ) -> Packet | None: ...
 
 
 # --- Windows USBPRINT transport ---
@@ -162,14 +162,28 @@ def find_paperang_usb_path() -> str | None:
         return None
 
     setupapi = ctypes.WinDLL("setupapi.dll", use_last_error=True)
-    setupapi.SetupDiGetClassDevsW.argtypes = [ctypes.POINTER(_GUID), wintypes.LPCWSTR, wintypes.HWND, wintypes.DWORD]
+    setupapi.SetupDiGetClassDevsW.argtypes = [
+        ctypes.POINTER(_GUID),
+        wintypes.LPCWSTR,
+        wintypes.HWND,
+        wintypes.DWORD,
+    ]
     setupapi.SetupDiGetClassDevsW.restype = wintypes.HANDLE
     setupapi.SetupDiEnumDeviceInterfaces.argtypes = [
-        wintypes.HANDLE, ctypes.c_void_p, ctypes.POINTER(_GUID), wintypes.DWORD, ctypes.POINTER(_SP_DEVICE_INTERFACE_DATA)
+        wintypes.HANDLE,
+        ctypes.c_void_p,
+        ctypes.POINTER(_GUID),
+        wintypes.DWORD,
+        ctypes.POINTER(_SP_DEVICE_INTERFACE_DATA),
     ]
     setupapi.SetupDiEnumDeviceInterfaces.restype = wintypes.BOOL
     setupapi.SetupDiGetDeviceInterfaceDetailW.argtypes = [
-        wintypes.HANDLE, ctypes.POINTER(_SP_DEVICE_INTERFACE_DATA), ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p
+        wintypes.HANDLE,
+        ctypes.POINTER(_SP_DEVICE_INTERFACE_DATA),
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+        ctypes.c_void_p,
     ]
     setupapi.SetupDiGetDeviceInterfaceDetailW.restype = wintypes.BOOL
     setupapi.SetupDiDestroyDeviceInfoList.argtypes = [wintypes.HANDLE]
@@ -191,10 +205,14 @@ def find_paperang_usb_path() -> str | None:
             ):
                 break
             req = wintypes.DWORD(0)
-            setupapi.SetupDiGetDeviceInterfaceDetailW(h, ctypes.byref(did), None, 0, ctypes.byref(req), None)
+            setupapi.SetupDiGetDeviceInterfaceDetailW(
+                h, ctypes.byref(did), None, 0, ctypes.byref(req), None
+            )
             buf = ctypes.create_string_buffer(req.value)
             struct.pack_into("<I", buf, 0, cb_size)
-            if setupapi.SetupDiGetDeviceInterfaceDetailW(h, ctypes.byref(did), buf, req.value, None, None):
+            if setupapi.SetupDiGetDeviceInterfaceDetailW(
+                h, ctypes.byref(did), buf, req.value, None, None
+            ):
                 path = ctypes.wstring_at(ctypes.addressof(buf) + 4)
                 if USB_VID_PID_SUBSTR in path.lower():
                     return path
@@ -213,15 +231,29 @@ class UsbTransport(Transport):
         self._handle: int | None = None
         self._k32 = ctypes.WinDLL("kernel32.dll", use_last_error=True)
         self._k32.CreateFileW.argtypes = [
-            wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE
+            wintypes.LPCWSTR,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            wintypes.HANDLE,
         ]
         self._k32.CreateFileW.restype = wintypes.HANDLE
         self._k32.WriteFile.argtypes = [
-            wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p
+            wintypes.HANDLE,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            ctypes.POINTER(wintypes.DWORD),
+            ctypes.c_void_p,
         ]
         self._k32.WriteFile.restype = wintypes.BOOL
         self._k32.ReadFile.argtypes = [
-            wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p
+            wintypes.HANDLE,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            ctypes.POINTER(wintypes.DWORD),
+            ctypes.c_void_p,
         ]
         self._k32.ReadFile.restype = wintypes.BOOL
         self._k32.CloseHandle.argtypes = [wintypes.HANDLE]
@@ -262,7 +294,9 @@ class UsbTransport(Transport):
         await asyncio.to_thread(self._write_sync, data)
         await asyncio.sleep(0.04)
 
-    async def request(self, data: bytes, expect_op: int | None = None, timeout: float = 2.0) -> Packet | None:
+    async def request(
+        self, data: bytes, expect_op: int | None = None, timeout: float = 2.0
+    ) -> Packet | None:
         await asyncio.to_thread(self._write_sync, data)
         deadline = asyncio.get_running_loop().time() + timeout
         buf = bytearray()
@@ -339,9 +373,13 @@ class BleTransport(Transport):
                 self._credit_event.clear()
                 await asyncio.wait_for(self._credit_event.wait(), timeout=10.0)
             self._credits -= 1
-            await self._client.write_gatt_char(BLE_WRITE_UUID, data[off : off + max_chunk], response=False)
+            await self._client.write_gatt_char(
+                BLE_WRITE_UUID, data[off : off + max_chunk], response=False
+            )
 
-    async def request(self, data: bytes, expect_op: int | None = None, timeout: float = 2.0) -> Packet | None:
+    async def request(
+        self, data: bytes, expect_op: int | None = None, timeout: float = 2.0
+    ) -> Packet | None:
         # Drain stale notifications
         while not self._rx_queue.empty():
             self._rx_queue.get_nowait()
@@ -409,7 +447,9 @@ class PaperangP2:
         await self.transport.close()
 
     async def handshake(self) -> None:
-        pkt = make_packet(Op.SET_CRC_KEY, struct.pack("<I", self._key_seed), STD_CRC_KEY, idx=self._next_idx())
+        pkt = make_packet(
+            Op.SET_CRC_KEY, struct.pack("<I", self._key_seed), STD_CRC_KEY, idx=self._next_idx()
+        )
         reply = await self.transport.request(pkt, expect_op=Op.SET_CRC_KEY, timeout=2.0)
         if reply is None or reply.payload != b"\x00":
             raise RuntimeError(f"CRC key handshake failed: reply={reply}")
@@ -444,13 +484,20 @@ class PaperangP2:
         await self.transport.request(pkt, expect_op=Op.SET_DENSITY, timeout=1.5)
 
     async def feed(self, lines: int = 120) -> None:
-        pkt = make_packet(Op.FEED_LINE, struct.pack("<H", max(1, lines)), self._active_key, idx=self._next_idx())
+        pkt = make_packet(
+            Op.FEED_LINE, struct.pack("<H", max(1, lines)), self._active_key, idx=self._next_idx()
+        )
         await self.transport.request(pkt, expect_op=Op.FEED_LINE, timeout=2.5)
 
     async def print_raster(self, raster: bytes, feed_lines: int = 120) -> None:
         bytes_per_pkt = self.transport.rows_per_packet * BYTES_PER_ROW
         for off in range(0, len(raster), bytes_per_pkt):
-            pkt = make_packet(Op.PRINT_DATA, raster[off : off + bytes_per_pkt], self._active_key, idx=self._next_idx())
+            pkt = make_packet(
+                Op.PRINT_DATA,
+                raster[off : off + bytes_per_pkt],
+                self._active_key,
+                idx=self._next_idx(),
+            )
             await self.transport.write(pkt)
         if feed_lines > 0:
             await self.feed(feed_lines)
@@ -535,9 +582,17 @@ def image_to_raster(
 
 def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     candidates = (
-        ["C:/Windows/Fonts/consolab.ttf", "C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/seguibd.ttf"]
+        [
+            "C:/Windows/Fonts/consolab.ttf",
+            "C:/Windows/Fonts/arialbd.ttf",
+            "C:/Windows/Fonts/seguibd.ttf",
+        ]
         if bold
-        else ["C:/Windows/Fonts/consola.ttf", "C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/segoeui.ttf"]
+        else [
+            "C:/Windows/Fonts/consola.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+            "C:/Windows/Fonts/segoeui.ttf",
+        ]
     )
     for path in candidates:
         try:
@@ -593,7 +648,10 @@ def render_text_image(
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Paperang P2 thermal printer CLI (USB + Bluetooth LE)")
     p.add_argument(
-        "-t", "--transport", choices=["auto", "usb", "ble"], default="auto",
+        "-t",
+        "--transport",
+        choices=["auto", "usb", "ble"],
+        default="auto",
         help="Connection transport (default: auto = USB if plugged in, else BLE)",
     )
     p.add_argument("--ble-address", default=None, help="Explicit BLE MAC address (skips BLE scan)")
@@ -606,7 +664,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_img = sub.add_parser("image", help="Print an image file")
     p_img.add_argument("path", type=Path, help="Path to image file")
     p_img.add_argument("--dither", choices=["atkinson", "floyd", "threshold"], default="atkinson")
-    p_img.add_argument("--gamma", type=float, default=1.22, help="Midtone gamma lift (default: 1.22)")
+    p_img.add_argument(
+        "--gamma", type=float, default=1.22, help="Midtone gamma lift (default: 1.22)"
+    )
     p_img.add_argument("--contrast", type=float, default=1.10)
     p_img.add_argument("--sharpness", type=float, default=1.35)
     p_img.add_argument("--feed", type=int, default=140, help="Lines to feed after printing")
@@ -646,7 +706,10 @@ async def run_cli(args: argparse.Namespace) -> None:
             if args.density is not None:
                 await printer.set_density(args.density)
             await printer.print_raster(raster, feed_lines=args.feed)
-            print(f"Printed {args.path.name} ({WIDTH_PX}x{height}) via {printer.transport.name.upper()}")
+            print(
+                f"Printed {args.path.name} ({WIDTH_PX}x{height}) "
+                f"via {printer.transport.name.upper()}"
+            )
         return
 
     async with PaperangP2.create(args.transport, ble_address=args.ble_address) as printer:
@@ -670,7 +733,9 @@ async def run_cli(args: argparse.Namespace) -> None:
                 center=args.center,
                 border=args.border,
             )
-            raster, height = image_to_raster(img, dither="threshold", gamma=1.0, contrast=1.0, sharpness=1.0)
+            raster, height = image_to_raster(
+                img, dither="threshold", gamma=1.0, contrast=1.0, sharpness=1.0
+            )
             await printer.print_raster(raster, feed_lines=args.feed)
             print(f"Printed text ({WIDTH_PX}x{height}) via {printer.transport.name.upper()}")
         elif args.cmd == "feed":
