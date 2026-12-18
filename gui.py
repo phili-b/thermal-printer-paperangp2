@@ -227,7 +227,8 @@ def numpy_to_qpixmap(arr: np.ndarray) -> QPixmap:
 
 
 class RenderWorker(QThread):
-    finished = Signal(object, object, object, int)  # orig_gray, bw, sim_rgb, req_id
+    # Must not be named `finished`: that would shadow QThread.finished.
+    rendered = Signal(object, object, object, int)  # orig_gray, bw, sim_rgb, req_id
     failed = Signal(str)
 
     def __init__(self, img: Image.Image, params: ProcessParams, density: int, req_id: int) -> None:
@@ -243,7 +244,7 @@ class RenderWorker(QThread):
             bw = halftone(pre, self._params)
             sim = simulate_thermal_print(bw, dot_gain=self._params.dot_gain, density=self._density)
             orig_u8 = (pre * 255.0).clip(0, 255).astype(np.uint8)
-            self.finished.emit(orig_u8, bw, sim, self._req_id)
+            self.rendered.emit(orig_u8, bw, sim, self._req_id)
         except Exception as e:
             self.failed.emit(f"{e}\n{traceback.format_exc()}")
 
@@ -454,6 +455,7 @@ class PaperangStudioWindow(QMainWindow):
         self._params = replace(PRESETS["Portrait (Thermal Optimal)"])
         self._render_req_id = 0
         self._render_worker: RenderWorker | None = None
+        self._render_pending = False
         self._printer_worker: PrinterWorker | None = None
         self._active_tab = 0
 
@@ -817,16 +819,30 @@ class PaperangStudioWindow(QMainWindow):
     def _trigger_render(self) -> None:
         if self._source_image is None:
             return
+        # Never drop a running QThread (Qt aborts the process). Run one render at a
+        # time and coalesce slider moves that arrive meanwhile into one re-render.
+        if self._render_worker is not None and self._render_worker.isRunning():
+            self._render_pending = True
+            return
+        self._render_pending = False
         self._render_req_id += 1
         req_id = self._render_req_id
         params = self._read_params()
         density = int(self._density_slider.value())
         self._status_bar.showMessage(f"Rendering ({params.algorithm})...")
         worker = RenderWorker(self._source_image.copy(), params, density, req_id)
-        worker.finished.connect(self._on_render_done)
+        worker.rendered.connect(self._on_render_done)
         worker.failed.connect(lambda err: self._status_bar.showMessage(f"Render error: {err}"))
+        worker.finished.connect(self._on_render_thread_finished)
         self._render_worker = worker
         worker.start()
+
+    def _on_render_thread_finished(self) -> None:
+        worker, self._render_worker = self._render_worker, None
+        if worker is not None:
+            worker.deleteLater()
+        if self._render_pending:
+            self._trigger_render()
 
     def _on_render_done(
         self, orig_u8: np.ndarray, bw: np.ndarray, sim: np.ndarray, req_id: int
