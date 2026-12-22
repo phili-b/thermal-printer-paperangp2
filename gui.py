@@ -15,12 +15,20 @@ from PySide6.QtGui import (
     QColor,
     QDragEnterEvent,
     QDropEvent,
+    QIcon,
     QImage,
     QKeySequence,
     QPainter,
     QPen,
     QPixmap,
     QShortcut,
+)
+from PySide6.QtMultimedia import (
+    QCamera,
+    QMediaCaptureSession,
+    QMediaDevices,
+    QVideoFrame,
+    QVideoSink,
 )
 from PySide6.QtWidgets import (
     QApplication,
@@ -458,6 +466,15 @@ class PaperangStudioWindow(QMainWindow):
         self._render_pending = False
         self._printer_worker: PrinterWorker | None = None
         self._active_tab = 0
+        self._camera: QCamera | None = None
+        self._capture_session: QMediaCaptureSession | None = None
+        self._video_sink: QVideoSink | None = None
+        self._last_webcam_frame: Image.Image | None = None
+        self._cam_timer_ok = True
+        self._cam_throttle = QTimer(self)
+        self._cam_throttle.setSingleShot(True)
+        self._cam_throttle.setInterval(120)
+        self._cam_throttle.timeout.connect(self._on_cam_throttle_ready)
 
         self._debounce = QTimer(self)
         self._debounce.setSingleShot(True)
@@ -568,6 +585,7 @@ class PaperangStudioWindow(QMainWindow):
         self._tabs.addTab(self._build_photo_tab(), "Photo Lab")
         self._tabs.addTab(self._build_text_tab(), "Text / Card")
         self._tabs.addTab(self._build_calib_tab(), "Calibration")
+        self._tabs.addTab(self._build_webcam_tab(), "Webcam")
         body.addWidget(self._tabs)
 
         main_v.addLayout(body, 1)
@@ -745,6 +763,165 @@ class PaperangStudioWindow(QMainWindow):
         v.addStretch(1)
         return w
 
+    def _build_webcam_tab(self) -> QWidget:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setSpacing(10)
+
+        g_cam = QGroupBox("Camera")
+        f_cam = QFormLayout(g_cam)
+
+        cam_row = QHBoxLayout()
+        self._cam_combo = QComboBox()
+        btn_rescan = QPushButton("Refresh")
+        btn_rescan.clicked.connect(self._refresh_cameras)
+        cam_row.addWidget(self._cam_combo, 1)
+        cam_row.addWidget(btn_rescan)
+        f_cam.addRow("Device:", cam_row)
+
+        self._chk_cam_mirror = QCheckBox("Mirror horizontally")
+        self._chk_cam_mirror.setChecked(True)
+        self._chk_cam_live_thermal = QCheckBox("Live thermal halftone preview")
+        self._chk_cam_live_thermal.setChecked(True)
+        f_cam.addRow(self._chk_cam_mirror)
+        f_cam.addRow(self._chk_cam_live_thermal)
+        v.addWidget(g_cam)
+
+        self._btn_cam_toggle = QPushButton("Start Camera")
+        self._btn_cam_toggle.setCheckable(True)
+        self._btn_cam_toggle.toggled.connect(self._on_toggle_camera)
+        v.addWidget(self._btn_cam_toggle)
+
+        self._cam_status_lbl = QLabel("Camera stopped. Uses Photo Lab halftoning settings.")
+        self._cam_status_lbl.setWordWrap(True)
+        self._cam_status_lbl.setStyleSheet("color: #8c96aa; font-size: 12px;")
+        v.addWidget(self._cam_status_lbl)
+
+        self._btn_cam_snap = QPushButton("Capture to Photo Lab")
+        self._btn_cam_snap.clicked.connect(self._on_capture_to_photo_lab)
+        v.addWidget(self._btn_cam_snap)
+
+        self._btn_print_cam = QPushButton("PRINT WEBCAM FRAME")
+        self._btn_print_cam.setObjectName("PrintBtn")
+        self._btn_print_cam.clicked.connect(self._on_print_current)
+        v.addWidget(self._btn_print_cam)
+
+        v.addStretch(1)
+        self._refresh_cameras()
+        return w
+
+    def _refresh_cameras(self) -> None:
+        self._cam_combo.clear()
+        devices = QMediaDevices.videoInputs()
+        for dev in devices:
+            self._cam_combo.addItem(dev.description(), dev)
+        if not devices:
+            self._cam_combo.addItem("No cameras found", None)
+
+    def _on_cam_throttle_ready(self) -> None:
+        self._cam_timer_ok = True
+
+    def _on_toggle_camera(self, start: bool) -> None:
+        if start:
+            self._start_camera()
+        else:
+            self._stop_camera()
+
+    def _start_camera(self) -> None:
+        dev = self._cam_combo.currentData()
+        if dev is None:
+            self._btn_cam_toggle.blockSignals(True)
+            self._btn_cam_toggle.setChecked(False)
+            self._btn_cam_toggle.blockSignals(False)
+            self._cam_status_lbl.setText("No camera device available.")
+            return
+        self._stop_camera()
+        self._video_sink = QVideoSink(self)
+        self._video_sink.videoFrameChanged.connect(self._on_video_frame)
+        self._camera = QCamera(dev, self)
+        self._camera.errorOccurred.connect(self._on_camera_error)
+        self._capture_session = QMediaCaptureSession(self)
+        self._capture_session.setCamera(self._camera)
+        self._capture_session.setVideoSink(self._video_sink)
+        self._cam_timer_ok = True
+        self._camera.start()
+        self._btn_cam_toggle.setText("Stop Camera")
+        self._cam_status_lbl.setText(f"Live: {dev.description()}")
+        self._status_bar.showMessage(f"Webcam started: {dev.description()}")
+
+    def _stop_camera(self) -> None:
+        if self._camera is not None:
+            self._camera.stop()
+            self._camera.deleteLater()
+            self._camera = None
+        if self._capture_session is not None:
+            self._capture_session.setCamera(None)
+            self._capture_session.setVideoSink(None)
+            self._capture_session.deleteLater()
+            self._capture_session = None
+        if self._video_sink is not None:
+            self._video_sink.deleteLater()
+            self._video_sink = None
+        if hasattr(self, "_btn_cam_toggle"):
+            self._btn_cam_toggle.blockSignals(True)
+            self._btn_cam_toggle.setChecked(False)
+            self._btn_cam_toggle.setText("Start Camera")
+            self._btn_cam_toggle.blockSignals(False)
+        if hasattr(self, "_cam_status_lbl"):
+            self._cam_status_lbl.setText("Camera stopped. Uses Photo Lab halftoning settings.")
+
+    def _on_camera_error(self, _error, error_string: str) -> None:
+        self._stop_camera()
+        self._cam_status_lbl.setText(f"Camera error: {error_string}")
+        self._status_bar.showMessage(f"Camera error: {error_string}")
+
+    def _on_video_frame(self, frame: QVideoFrame) -> None:
+        if self._active_tab != 3 or not self._cam_timer_ok or not frame.isValid():
+            return
+        if self._chk_cam_live_thermal.isChecked() and (
+            self._render_worker is not None and self._render_worker.isRunning()
+        ):
+            return
+        qimg = frame.toImage()
+        if qimg.isNull():
+            return
+        img = ImageQt.fromqimage(qimg).convert("RGB")
+        if self._chk_cam_mirror.isChecked():
+            img = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        self._last_webcam_frame = img
+        self._cam_timer_ok = False
+        self._cam_throttle.start()
+
+        if self._chk_cam_live_thermal.isChecked():
+            self._render_req_id += 1
+            req_id = self._render_req_id
+            params = self._read_params()
+            density = int(self._density_slider.value())
+            worker = RenderWorker(img, params, density, req_id)
+            worker.rendered.connect(self._on_render_done)
+            worker.failed.connect(lambda err: self._status_bar.showMessage(f"Render error: {err}"))
+            worker.finished.connect(self._on_render_thread_finished)
+            self._render_worker = worker
+            worker.start()
+        else:
+            rgb = np.asarray(img)
+            pm = numpy_to_qpixmap(rgb)
+            self._canvas.set_images(pm, pm, pm)
+
+    def _on_capture_to_photo_lab(self) -> None:
+        if self._last_webcam_frame is None:
+            QMessageBox.information(self, "No Frame", "Start the camera first to capture a frame.")
+            return
+        self._source_image = self._last_webcam_frame.copy()
+        self._stop_camera()
+        self._tabs.setCurrentIndex(0)
+        self._schedule_render()
+        self._status_bar.showMessage("Captured webcam frame to Photo Lab")
+
+    def closeEvent(self, event) -> None:
+        self._stop_camera()
+        super().closeEvent(event)
+
     def _bind_shortcuts(self) -> None:
         QShortcut(QKeySequence.StandardKey.Paste, self, activated=self._on_paste_image)
         QShortcut(QKeySequence.StandardKey.Open, self, activated=self._on_open_image)
@@ -794,21 +971,26 @@ class PaperangStudioWindow(QMainWindow):
         self._schedule_render()
 
     def _on_tab_changed(self, idx: int) -> None:
+        prev = self._active_tab
         self._active_tab = idx
+        if prev == 3 and idx != 3:
+            self._stop_camera()
         if idx == 0:
             self._schedule_render()
         elif idx == 1:
             self._render_text_preview()
         elif idx == 2:
-            _, prev = build_calibration_bands()
-            self._current_bw = prev
+            _, prev_bw = build_calibration_bands()
+            self._current_bw = prev_bw
             sim = simulate_thermal_print(
-                prev, dot_gain=self._s_dotgain.value(), density=int(self._density_slider.value())
+                prev_bw, dot_gain=self._s_dotgain.value(), density=int(self._density_slider.value())
             )
             self._canvas.set_images(
-                numpy_to_qpixmap(prev), numpy_to_qpixmap(prev), numpy_to_qpixmap(sim)
+                numpy_to_qpixmap(prev_bw), numpy_to_qpixmap(prev_bw), numpy_to_qpixmap(sim)
             )
-            self._update_metrics(prev.shape[0])
+            self._update_metrics(prev_bw.shape[0])
+        elif idx == 3 and not self._btn_cam_toggle.isChecked():
+            self._btn_cam_toggle.setChecked(True)
 
     def _schedule_render(self) -> None:
         if self._active_tab == 0 and self._source_image is not None:
@@ -927,7 +1109,13 @@ class PaperangStudioWindow(QMainWindow):
     # --- Printer Actions ---
 
     def _set_busy(self, busy: bool, msg: str = "") -> None:
-        for b in (self._btn_print_photo, self._btn_print_text, self._btn_feed, self._btn_refresh):
+        for b in (
+            self._btn_print_photo,
+            self._btn_print_text,
+            self._btn_print_cam,
+            self._btn_feed,
+            self._btn_refresh,
+        ):
             b.setEnabled(not busy)
         if msg:
             self._status_bar.showMessage(msg)
@@ -986,6 +1174,13 @@ class PaperangStudioWindow(QMainWindow):
         )
 
     def _on_print_current(self) -> None:
+        if (
+            self._active_tab == 3
+            and not self._chk_cam_live_thermal.isChecked()
+            and self._last_webcam_frame is not None
+        ):
+            pre = preprocess_image(self._last_webcam_frame, self._read_params())
+            self._current_bw = halftone(pre, self._read_params())
         if self._current_bw is None:
             QMessageBox.information(self, "Nothing to Print", "Load an image or enter text first.")
             return
@@ -1066,6 +1261,9 @@ class PaperangStudioWindow(QMainWindow):
 def launch(initial_image: Path | None = None) -> None:
     app = QApplication(sys.argv)
     app.setStyleSheet(DARK_QSS)
+    icon_path = Path(__file__).resolve().parent / "icon.png"
+    if icon_path.is_file():
+        app.setWindowIcon(QIcon(str(icon_path)))
     win = PaperangStudioWindow()
     if initial_image and initial_image.is_file():
         win.load_image_path(initial_image)
