@@ -508,12 +508,37 @@ function applyPreset(name) {
   scheduleRender();
 }
 
+async function decodeImage(blob) {
+  if (typeof createImageBitmap === "function") {
+    try {
+      return await createImageBitmap(blob);
+    } catch { /* fall back to <img> element */ }
+  }
+  const url = URL.createObjectURL(blob);
+  try {
+    return await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("Unsupported image format"));
+      img.src = url;
+    });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 async function loadImageBlob(blob, label = "photo") {
-  sourceBitmap = await createImageBitmap(blob);
-  rotation = 0;
-  setTab("photo");
-  renderPhoto();
-  log(`Loaded ${label}`);
+  try {
+    $("meta").textContent = `Loading ${label}...`;
+    sourceBitmap = await decodeImage(blob);
+    rotation = 0;
+    setTab("photo");
+    renderPhoto();
+    log(`Loaded ${label} (${sourceBitmap.width}×${sourceBitmap.height})`);
+  } catch (e) {
+    $("meta").textContent = `Could not load image: ${e.message}`;
+    log(`Image load failed: ${e.message}`);
+  }
 }
 
 // --- Split Compare Pointer Drag (Touch + Mouse) -----------------------------
@@ -551,11 +576,11 @@ $("presets").addEventListener("click", (e) => {
   if (e.target.dataset.preset) applyPreset(e.target.dataset.preset);
 });
 
-$("pick-photo").onclick = () => $("file").click();
-$("file").onchange = async (e) => {
-  const f = e.target.files[0];
+$("file").addEventListener("change", async (e) => {
+  const f = e.target.files?.[0];
   if (f) await loadImageBlob(f, f.name);
-};
+  e.target.value = "";
+});
 
 $("rotate-btn").onclick = () => {
   rotation = (rotation + 90) % 360;

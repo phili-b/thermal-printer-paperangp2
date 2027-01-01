@@ -18,12 +18,12 @@
   h1 { font-size: 17px; margin: 0; letter-spacing: -0.01em; }
   #status { font-size: 13px; color: var(--muted); font-weight: 600; }
   #status.ok { color: #4ade80; }
-  button, select, input[type=text], textarea {
+  button, .btn, select, input[type=text], textarea {
     font: inherit; color: inherit; background: #232834; border: 1px solid #353c4d;
     border-radius: 8px; padding: 9px 12px;
   }
-  button { cursor: pointer; font-weight: 600; }
-  button:active { transform: translateY(1px); }
+  button, .btn { cursor: pointer; font-weight: 600; text-align: center; display: inline-flex; align-items: center; justify-content: center; }
+  button:active, .btn:active { transform: translateY(1px); }
   button:disabled { opacity: .45; cursor: default; transform: none; }
   button.primary { background: var(--accent); border-color: #3b82f6; color: #fff; width: 100%; padding: 14px; font-size: 16px; border-radius: 10px; }
   button.sm { padding: 7px 10px; font-size: 13px; }
@@ -47,7 +47,7 @@
   .hidden { display: none !important; }
   progress { width: 100%; height: 6px; accent-color: #3b82f6; }
   pre { margin: 0; font-size: 11px; color: var(--muted); white-space: pre-wrap; max-height: 7em; overflow: auto; }
-  input[type=file] { display: none; }
+  .sr-file { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -86,8 +86,8 @@
   <!-- Photo Tab Controls -->
   <section class="card" id="panel-photo">
     <div class="row">
-      <input id="file" type="file" accept="image/*">
-      <button id="pick-photo" class="grow">Choose Photo</button>
+      <input id="file" class="sr-file" type="file" accept="image/*">
+      <label for="file" id="pick-photo" class="btn grow">Choose Photo</label>
       <button id="rotate-btn" class="sm">↻ Rotate 90°</button>
     </div>
 

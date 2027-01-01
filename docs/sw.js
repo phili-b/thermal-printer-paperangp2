@@ -1,4 +1,4 @@
-const APP_CACHE = "paperang-app-v2";
+const APP_CACHE = "paperang-app-v3";
 const SHARE_CACHE = "paperang-share-v1";
 const ASSETS = ["./", "./index.html", "./app.js", "./paperang.mjs", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
