@@ -2,47 +2,158 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14161a">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png" type="image/png">
 <title>Paperang P2 Print</title>
 <style>
-  :root { color-scheme: dark; }
-  body { margin: 0; font: 15px system-ui, sans-serif; background: #14161a; color: #e6e8ec; }
-  main { max-width: 560px; margin: 0 auto; padding: 14px; display: grid; gap: 12px; }
-  h1 { font-size: 18px; margin: 0; }
-  .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-  button, select, input[type=file]::file-selector-button { font: inherit; padding: 10px 14px; border-radius: 8px; border: 1px solid #353b4a; background: #232732; color: inherit; }
-  button.primary { background: #2563eb; border-color: #3b82f6; font-weight: 700; width: 100%; padding: 14px; }
-  button:disabled { opacity: .45; }
-  label { display: grid; grid-template-columns: 90px 1fr 48px; gap: 8px; align-items: center; }
-  label.check { grid-template-columns: auto auto; justify-content: start; }
-  input[type=range] { width: 100%; }
-  canvas { width: 100%; background: #f8f8f8; image-rendering: pixelated; border-radius: 6px; }
+  :root { color-scheme: dark; --bg: #14161a; --card: #1b1f27; --border: #2c3240; --accent: #2563eb; --muted: #8f9ab0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.35 system-ui, -apple-system, sans-serif; background: var(--bg); color: #e8ebf0; -webkit-tap-highlight-color: transparent; }
+  main { max-width: 560px; margin: 0 auto; padding: 12px 12px 28px; display: grid; gap: 10px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: grid; gap: 9px; }
+  .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .grow { flex: 1; }
+  h1 { font-size: 17px; margin: 0; letter-spacing: -0.01em; }
+  #status { font-size: 13px; color: var(--muted); font-weight: 600; }
   #status.ok { color: #4ade80; }
-  #meta { color: #8c96aa; font-size: 12px; }
-  progress { width: 100%; }
-  pre { margin: 0; font-size: 12px; color: #9ba5b8; white-space: pre-wrap; max-height: 9em; overflow: auto; }
+  button, select, input[type=text], textarea {
+    font: inherit; color: inherit; background: #232834; border: 1px solid #353c4d;
+    border-radius: 8px; padding: 9px 12px;
+  }
+  button { cursor: pointer; font-weight: 600; }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .45; cursor: default; transform: none; }
+  button.primary { background: var(--accent); border-color: #3b82f6; color: #fff; width: 100%; padding: 14px; font-size: 16px; border-radius: 10px; }
+  button.sm { padding: 7px 10px; font-size: 13px; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: #12151a; padding: 4px; border-radius: 9px; border: 1px solid var(--border); }
+  .seg button { background: transparent; border-color: transparent; padding: 7px 8px; font-size: 13px; color: var(--muted); }
+  .seg button.active { background: var(--accent); color: #fff; }
+  .presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .presets button { padding: 7px 4px; font-size: 12px; }
+  .presets button.active { background: #1e3a8a; border-color: #3b82f6; color: #fff; }
+  .canvas-wrap { position: relative; background: #0c0e12; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); touch-action: none; }
+  canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+  #meta { color: var(--muted); font-size: 12px; text-align: center; }
+  label.sl { display: grid; grid-template-columns: 98px 1fr 44px; gap: 8px; align-items: center; font-size: 13px; }
+  label.sl span:last-child { text-align: right; font-variant-numeric: tabular-nums; color: #b7c2d6; }
+  label.check { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+  input[type=range] { width: 100%; accent-color: #3b82f6; }
+  input[type=text], textarea { width: 100%; background: #141820; }
+  textarea { min-height: 110px; resize: vertical; font-family: ui-monospace, monospace; font-size: 14px; }
+  details summary { cursor: pointer; font-weight: 600; font-size: 13px; color: #b7c2d6; user-select: none; }
+  details[open] summary { margin-bottom: 8px; }
+  .hidden { display: none !important; }
+  progress { width: 100%; height: 6px; accent-color: #3b82f6; }
+  pre { margin: 0; font-size: 11px; color: var(--muted); white-space: pre-wrap; max-height: 7em; overflow: auto; }
+  input[type=file] { display: none; }
 </style>
 </head>
 <body>
 <main>
-  <div class="row"><h1>Paperang P2</h1><span id="status">○ not connected</span></div>
-  <button id="connect">Connect printer</button>
-  <input id="file" type="file" accept="image/*">
-  <canvas id="preview" width="576" height="200"></canvas>
-  <div id="meta"></div>
-  <label>Dither
-    <select id="algorithm"><option value="atkinson">Atkinson</option><option value="floyd">Floyd-Steinberg</option><option value="threshold">Threshold (line art)</option></select><span></span>
-  </label>
-  <label>Brightness <input id="brightness" type="range" min="0.5" max="1.5" step="0.02" value="1"><span id="brightness-v"></span></label>
-  <label>Contrast <input id="contrast" type="range" min="0.5" max="2" step="0.02" value="1.1"><span id="contrast-v"></span></label>
-  <label>Gamma <input id="gamma" type="range" min="0.6" max="2.2" step="0.02" value="1.22"><span id="gamma-v"></span></label>
-  <label>Heat <input id="density" type="range" min="10" max="100" step="1" value="95"><span id="density-v"></span></label>
-  <label>Feed <input id="feed" type="range" min="0" max="400" step="10" value="140"><span></span></label>
-  <div class="row"><label class="check"><input id="autolevels" type="checkbox" checked> Auto levels</label><label class="check"><input id="invert" type="checkbox"> Invert</label></div>
-  <progress id="progress" max="1" value="0"></progress>
-  <button id="print" class="primary" disabled>Print</button>
-  <pre id="log"></pre>
+  <!-- Top Printer Bar -->
+  <section class="card">
+    <div class="row">
+      <h1>Paperang P2</h1>
+      <span id="status">○ Not connected</span>
+    </div>
+    <div class="row">
+      <button id="connect" class="grow">Connect Printer</button>
+      <button id="feed-btn" class="sm" disabled>Feed</button>
+    </div>
+  </section>
+
+  <!-- Main Mode Tabs -->
+  <div class="seg" id="tab-bar">
+    <button data-tab="photo" class="active">Photo</button>
+    <button data-tab="text">Quick Text</button>
+  </div>
+
+  <!-- Live Preview -->
+  <section class="card">
+    <div class="seg" id="view-bar">
+      <button data-view="sim" class="active">Thermal Sim</button>
+      <button data-view="bw">1-Bit Dots</button>
+      <button data-view="split">Split Compare</button>
+    </div>
+    <div class="canvas-wrap" id="canvas-wrap">
+      <canvas id="preview" width="576" height="220"></canvas>
+    </div>
+    <div id="meta">Pick a photo, share from Gallery, or switch to Quick Text</div>
+  </section>
+
+  <!-- Photo Tab Controls -->
+  <section class="card" id="panel-photo">
+    <div class="row">
+      <input id="file" type="file" accept="image/*">
+      <button id="pick-photo" class="grow">Choose Photo</button>
+      <button id="rotate-btn" class="sm">↻ Rotate 90°</button>
+    </div>
+
+    <div class="presets" id="presets">
+      <button data-preset="portrait">Portrait</button>
+      <button data-preset="landscape">Landscape</button>
+      <button data-preset="lineart">Line Art</button>
+      <button data-preset="highcontrast">High Contrast</button>
+    </div>
+
+    <!-- Polaroid Frame -->
+    <div class="row">
+      <label class="check"><input id="polaroid" type="checkbox"> Polaroid frame</label>
+      <input id="caption" type="text" placeholder="Caption or date (optional)" class="grow hidden">
+    </div>
+
+    <details open>
+      <summary>Tone Mapping &amp; Dithering</summary>
+      <div style="display:grid; gap:8px;">
+        <label class="sl">Algorithm
+          <select id="algorithm" style="grid-column: span 2;">
+            <option value="dot_gain_ed">Dot-Gain-Aware ED (Best for photos)</option>
+            <option value="atkinson">Atkinson (Crisp highlights)</option>
+            <option value="floyd">Floyd-Steinberg (Serpentine)</option>
+            <option value="threshold">Threshold (Line art)</option>
+          </select>
+        </label>
+        <label class="sl">Local Tone <input id="localTone" type="range" min="0" max="0.8" step="0.02" value="0.30"><span id="localTone-v"></span></label>
+        <label class="sl">Shadows <input id="shadows" type="range" min="-0.3" max="0.6" step="0.02" value="0.16"><span id="shadows-v"></span></label>
+        <label class="sl">Unsharp <input id="sharpness" type="range" min="0" max="1.5" step="0.05" value="0.45"><span id="sharpness-v"></span></label>
+        <label class="sl">Gamma <input id="gamma" type="range" min="0.6" max="2.2" step="0.02" value="1.22"><span id="gamma-v"></span></label>
+        <label class="sl">Brightness <input id="brightness" type="range" min="0.5" max="1.5" step="0.02" value="1.00"><span id="brightness-v"></span></label>
+        <label class="sl">Contrast <input id="contrast" type="range" min="0.5" max="2.0" step="0.02" value="1.12"><span id="contrast-v"></span></label>
+        <label class="sl">Hysteresis <input id="hysteresis" type="range" min="0" max="0.5" step="0.02" value="0.18"><span id="hysteresis-v"></span></label>
+        <div class="row">
+          <label class="check"><input id="autolevels" type="checkbox" checked> Auto levels</label>
+          <label class="check"><input id="invert" type="checkbox"> Invert</label>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <!-- Quick Text Tab Controls -->
+  <section class="card hidden" id="panel-text">
+    <input id="txt-banner" type="text" placeholder="Optional inverted header banner">
+    <textarea id="txt-body" placeholder="Type or paste a note, list, or label..."></textarea>
+    <label class="sl">Font Size <input id="txt-size" type="range" min="20" max="60" step="2" value="34"><span id="txt-size-v"></span></label>
+    <div class="row">
+      <select id="txt-align">
+        <option value="left">Left</option>
+        <option value="center">Center</option>
+        <option value="right">Right</option>
+      </select>
+      <label class="check"><input id="txt-bold" type="checkbox"> Bold</label>
+      <label class="check"><input id="txt-border" type="checkbox" checked> Border</label>
+    </div>
+  </section>
+
+  <!-- Print Controls -->
+  <section class="card">
+    <label class="sl">Heat Density <input id="density" type="range" min="10" max="100" step="1" value="95"><span id="density-v"></span></label>
+    <label class="sl">Feed After <input id="feed" type="range" min="0" max="400" step="10" value="140"><span id="feed-v"></span></label>
+    <progress id="progress" max="1" value="0"></progress>
+    <button id="print" class="primary" disabled>Print</button>
+    <pre id="log"></pre>
+  </section>
 </main>
 <script type="module" src="app.js"></script>
 </body>
