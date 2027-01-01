@@ -1,6 +1,6 @@
-const APP_CACHE = "paperang-app-v4";
+const APP_CACHE = "paperang-app-v5";
 const SHARE_CACHE = "paperang-share-v1";
-const ASSETS = ["./", "./index.html", "./app.js?v=4", "./paperang.mjs?v=4", "./manifest.json", "./icon-192.png", "./icon-512.png"];
+const ASSETS = ["./", "./index.html", "./app.js?v=5", "./paperang.mjs?v=5", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(APP_CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

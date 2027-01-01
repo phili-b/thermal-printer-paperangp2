@@ -2,9 +2,9 @@ import {
   BLE, BYTES_PER_ROW, KEY_SEED, Op, ROWS_PER_PACKET, STD_CRC_KEY, WIDTH_PX,
   activeKey, halftone, makePacket, packRaster, parsePackets, simulateThermalRgba,
   toGray, u16le, u32le,
-} from "./paperang.mjs?v=4";
+} from "./paperang.mjs?v=5";
 
-const APP_VERSION = "v4";
+const APP_VERSION = "v5";
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (msg) => {
@@ -455,14 +455,17 @@ function updateLabels() {
   $("feed-v").textContent = `${$("feed").value}`;
   $("txt-size-v").textContent = `${$("txt-size").value}px`;
   $("caption").classList.toggle("hidden", !$("polaroid").checked);
-  $("rotate-btn").textContent = rotation ? `↻ Rotate (${rotation}°)` : "↻ Rotate 90°";
+  $("rotate-btn").textContent = rotation ? `↻ ${rotation}°` : "↻ 90°";
 }
 
 function updateUi() {
   updateLabels();
-  $("connect").textContent = printer.connected ? "Disconnect" : "Connect Printer";
+  $("connect").textContent = printer.connected ? "Disconnect" : "Connect";
+  $("connect").classList.toggle("accent", !printer.connected);
+  $("connect").classList.toggle("ghost", printer.connected);
   $("feed-btn").disabled = !printer.connected;
   $("print").disabled = !(printer.connected && current);
+  $("empty-state").classList.toggle("hidden", activeTab === "text" || !!sourceBitmap);
   if (printer.connected) {
     const bat = printer.battery != null ? ` · ${printer.battery}%` : "";
     $("status").textContent = `● ${printer.model || "Paperang P2"}${bat}`;
@@ -476,6 +479,7 @@ function updateUi() {
 function setTab(tab) {
   activeTab = tab;
   $("panel-photo").classList.toggle("hidden", tab !== "photo");
+  $("drawer-tune").classList.toggle("hidden", tab !== "photo");
   $("panel-text").classList.toggle("hidden", tab !== "text");
   for (const b of $("tab-bar").querySelectorAll("button")) {
     b.classList.toggle("active", b.dataset.tab === tab);
@@ -483,6 +487,7 @@ function setTab(tab) {
   saveSettings();
   if (tab === "text") renderText();
   else if (sourceBitmap) renderPhoto();
+  updateUi();
 }
 
 function setView(mode) {
@@ -633,6 +638,8 @@ $("feed-btn").onclick = async () => {
 $("print").onclick = async () => {
   if (!current || !printer.connected) return;
   $("print").disabled = true;
+  $("print").textContent = "Printing...";
+  $("progress").classList.remove("idle");
   try {
     const raster = packRaster(current.bits, current.w, current.h);
     await printer.print(
@@ -643,8 +650,11 @@ $("print").onclick = async () => {
     log(`Printed ${current.w}×${current.h}`);
   } catch (e) {
     log(`Print failed: ${e.message}`);
+    $("drawer-printer").open = true;
   } finally {
     $("progress").value = 0;
+    $("progress").classList.add("idle");
+    $("print").textContent = "Print";
     updateUi();
   }
 };
