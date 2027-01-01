@@ -1,6 +1,6 @@
-const APP_CACHE = "paperang-app-v3";
+const APP_CACHE = "paperang-app-v4";
 const SHARE_CACHE = "paperang-share-v1";
-const ASSETS = ["./", "./index.html", "./app.js", "./paperang.mjs", "./manifest.json", "./icon-192.png", "./icon-512.png"];
+const ASSETS = ["./", "./index.html", "./app.js?v=4", "./paperang.mjs?v=4", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(APP_CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -46,10 +46,10 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // Network-first for app shell so GitHub Pages updates arrive quickly, with offline fallback
+  // Network-first (bypassing HTTP cache) so GitHub Pages updates arrive immediately, with offline fallback
   if (e.request.method === "GET" && url.origin === self.location.origin) {
     e.respondWith(
-      fetch(e.request)
+      fetch(e.request, { cache: "no-cache" })
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();

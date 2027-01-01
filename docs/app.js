@@ -2,13 +2,18 @@ import {
   BLE, BYTES_PER_ROW, KEY_SEED, Op, ROWS_PER_PACKET, STD_CRC_KEY, WIDTH_PX,
   activeKey, halftone, makePacket, packRaster, parsePackets, simulateThermalRgba,
   toGray, u16le, u32le,
-} from "./paperang.mjs";
+} from "./paperang.mjs?v=4";
 
+const APP_VERSION = "v4";
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (msg) => {
-  $("log").textContent = `${new Date().toLocaleTimeString()}  ${msg}\n` + $("log").textContent;
+  const el = $("log");
+  if (el) el.textContent = `${new Date().toLocaleTimeString()}  ${msg}\n` + el.textContent;
 };
+
+window.addEventListener("error", (e) => log(`ERR: ${e.message}`));
+window.addEventListener("unhandledrejection", (e) => log(`ERR: ${e.reason?.message || e.reason}`));
 
 const STORAGE_KEY = "paperang_p2_settings_v1";
 
@@ -690,3 +695,4 @@ setView(viewMode);
 setTab(activeTab);
 updateUi();
 handleSharedContent();
+log(`Ready (${APP_VERSION})`);
