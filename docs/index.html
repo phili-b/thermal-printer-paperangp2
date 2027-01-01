@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14161a">
+<title>Paperang P2 Print</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font: 15px system-ui, sans-serif; background: #14161a; color: #e6e8ec; }
+  main { max-width: 560px; margin: 0 auto; padding: 14px; display: grid; gap: 12px; }
+  h1 { font-size: 18px; margin: 0; }
+  .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  button, select, input[type=file]::file-selector-button { font: inherit; padding: 10px 14px; border-radius: 8px; border: 1px solid #353b4a; background: #232732; color: inherit; }
+  button.primary { background: #2563eb; border-color: #3b82f6; font-weight: 700; width: 100%; padding: 14px; }
+  button:disabled { opacity: .45; }
+  label { display: grid; grid-template-columns: 90px 1fr 48px; gap: 8px; align-items: center; }
+  label.check { grid-template-columns: auto auto; justify-content: start; }
+  input[type=range] { width: 100%; }
+  canvas { width: 100%; background: #f8f8f8; image-rendering: pixelated; border-radius: 6px; }
+  #status.ok { color: #4ade80; }
+  #meta { color: #8c96aa; font-size: 12px; }
+  progress { width: 100%; }
+  pre { margin: 0; font-size: 12px; color: #9ba5b8; white-space: pre-wrap; max-height: 9em; overflow: auto; }
+</style>
+</head>
+<body>
+<main>
+  <div class="row"><h1>Paperang P2</h1><span id="status">○ not connected</span></div>
+  <button id="connect">Connect printer</button>
+  <input id="file" type="file" accept="image/*">
+  <canvas id="preview" width="576" height="200"></canvas>
+  <div id="meta"></div>
+  <label>Dither
+    <select id="algorithm"><option value="atkinson">Atkinson</option><option value="floyd">Floyd-Steinberg</option><option value="threshold">Threshold (line art)</option></select><span></span>
+  </label>
+  <label>Brightness <input id="brightness" type="range" min="0.5" max="1.5" step="0.02" value="1"><span id="brightness-v"></span></label>
+  <label>Contrast <input id="contrast" type="range" min="0.5" max="2" step="0.02" value="1.1"><span id="contrast-v"></span></label>
+  <label>Gamma <input id="gamma" type="range" min="0.6" max="2.2" step="0.02" value="1.22"><span id="gamma-v"></span></label>
+  <label>Heat <input id="density" type="range" min="10" max="100" step="1" value="95"><span id="density-v"></span></label>
+  <label>Feed <input id="feed" type="range" min="0" max="400" step="10" value="140"><span></span></label>
+  <div class="row"><label class="check"><input id="autolevels" type="checkbox" checked> Auto levels</label><label class="check"><input id="invert" type="checkbox"> Invert</label></div>
+  <progress id="progress" max="1" value="0"></progress>
+  <button id="print" class="primary" disabled>Print</button>
+  <pre id="log"></pre>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
